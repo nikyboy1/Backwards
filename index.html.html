@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backwards Celebs</title>
+<meta name="claude:search" content="A pass-the-phone party game: the player records a celebrity name, hears it backwards, copies the backwards sound, and the app flips the copy so the judge can guess. Minimal black and green look with rounded cards and pill buttons. Also known as the reverse audio challenge.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0f0f;--ink:#f4f7f5;--card:#1b1d1c;--grey:#2c2f2d;--mute:#8b918d;--green:#3ecf72;--gink:#06240f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{text-align:center;padding:16px;font-weight:600;font-size:17px;color:var(--mute)}
+main{flex:1;width:100%;max-width:480px;margin:0 auto;padding:8px 16px 32px;display:flex;flex-direction:column;align-items:center;gap:20px}
+.label{color:var(--mute);font-weight:600;font-size:15px;text-align:center}
+.card{width:100%;background:var(--card);border-radius:28px;padding:36px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.name{font-weight:800;font-size:clamp(30px,9vw,44px);line-height:1.1;overflow-wrap:anywhere}
+.name.q{color:var(--grey);font-size:64px}
+.card.win{background:var(--green);color:var(--gink)}
+.card.win .label{color:var(--gink);opacity:.7}
+.pop{animation:pop .45s cubic-bezier(.3,1.5,.6,1) both}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.title{font-weight:800;font-size:clamp(44px,14vw,64px);line-height:1;text-align:center}
+.title span{display:block;color:var(--green)}
+</style>
+<header>Backwards Celebs</header>
+
+<style>
+.panel{width:100%;background:var(--card);border-radius:28px;padding:24px 20px 28px;display:flex;flex-direction:column;align-items:center;gap:20px}
+canvas{width:100%;height:64px;display:block}
+.round{width:96px;height:96px;border-radius:50%;font-weight:600;font-size:16px;background:var(--grey);transition:transform .1s}
+.round:active{transform:scale(.95)}
+.round.rec{background:var(--green);color:var(--gink)}
+.round.live{background:#fff;color:var(--bg);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px #3ecf7244}}
+.round:disabled{opacity:.35;cursor:not-allowed}
+.pair{display:flex;gap:28px;justify-content:center}
+.pair div{display:flex;flex-direction:column;align-items:center;gap:8px}
+.pair small{color:var(--mute);font-weight:700;font-size:13px}
+.btn{width:100%;max-width:340px;background:var(--green);color:var(--gink);border-radius:999px;padding:16px;font-weight:800;font-size:18px;min-height:58px}
+.btn:disabled{background:var(--grey);color:var(--mute);cursor:not-allowed}
+.link{background:none;color:var(--mute);font-weight:600;font-size:14px;text-decoration:underline;min-height:44px;padding:0 12px}
+.spacer{flex:1}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;max-width:min(92vw,420px);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const app = document.getElementById('app'), toastEl = document.getElementById('toast');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const NAMES = ['Leonardo DiCaprio','Brad Pitt','Tom Cruise','Will Smith','Johnny Depp','Scarlett Johansson','Keanu Reeves','Dwayne Johnson','Morgan Freeman','Angelina Jolie','Zendaya','Tom Holland','Jackie Chan','Jim Carrey','Adam Sandler','Margot Robbie','Ryan Reynolds','Vin Diesel','Jennifer Aniston','Denzel Washington','Mr Bean','Arnold Schwarzenegger','Sylvester Stallone',
+'Taylor Swift','Drake','Eminem','Rihanna','Beyonce','Justin Bieber','Ed Sheeran','Billie Eilish','Ariana Grande','Bruno Mars','Lady Gaga','Shakira','The Weeknd','Snoop Dogg','Michael Jackson','Elvis Presley','Bad Bunny','Dua Lipa','Kanye West','Travis Scott',
+'Cristiano Ronaldo','Lionel Messi','Neymar','Kylian Mbappe','LeBron James','Michael Jordan','Usain Bolt','Roger Federer','Serena Williams','Mike Tyson','Muhammad Ali','Conor McGregor','Lewis Hamilton','Tiger Woods','Kobe Bryant','Mohamed Salah','Erling Haaland','Zinedine Zidane','Max Verstappen',
+'Nancy Ajram','Haifa Wehbe','Fairuz','Amr Diab','Elissa','Ragheb Alameh','Wael Kfoury','Mohamed Ramadan','Adel Imam','Myriam Fares','Kadim Al Sahir','Najwa Karam','Tamer Hosny','Saad Lamjarred','Sherine',
+'MrBeast','IShowSpeed','PewDiePie','Elon Musk','Mark Zuckerberg','Kim Kardashian','Kylie Jenner','Khaby Lame','KSI','Logan Paul','Bill Gates','Steve Jobs','Kai Cenat','Jeff Bezos'];
+
+const S = { phase: 'home', deck: [], name: '', orig: null, rev: null, imit: null, result: null, recording: null, busy: false };
+
+/* ---------- audio ---------- */
+let ctx = null, rec = null, recTimer = null, cur = null;
+function ac() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+async function startRec() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const mr = new MediaRecorder(stream); const chunks = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const src = ac().createMediaStreamSource(stream);
+  const an = ac().createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const done = new Promise(res => { mr.onstop = () => {
+    stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch (e) {}
+    res(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
+  }; });
+  mr.start();
+  rec = { mr, an, done, levels: [] };
+}
+async function stopRec() {
+  const r = rec; rec = null; r.mr.stop();
+  const data = await (await r.done).arrayBuffer();
+  return new Promise((res, rej) => ac().decodeAudioData(data, res, rej));
+}
+function copyBuf(b, a, z, rev) {
+  const o = ac().createBuffer(b.numberOfChannels, z - a, b.sampleRate);
+  for (let c = 0; c < b.numberOfChannels; c++) {
+    const part = b.getChannelData(c).slice(a, z);
+    if (rev) part.reverse();
+    o.getChannelData(c).set(part);
+  }
+  return o;
+}
+function trim(b) {
+  const d = b.getChannelData(0); let max = 0;
+  for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > max) max = v; }
+  const th = Math.max(0.008, max * 0.08);
+  let a = 0, z = d.length - 1;
+  while (a < z && Math.abs(d[a]) < th) a++;
+  while (z > a && Math.abs(d[z]) < th) z--;
+  const pad = Math.floor(b.sampleRate * 0.08);
+  a = Math.max(0, a - pad); z = Math.min(d.length, z + pad);
+  if (z - a < b.sampleRate * 0.2) return b;
+  return copyBuf(b, a, z, false);
+}
+const reverse = b => copyBuf(b, 0, b.length, true);
+function stopPlay() { if (cur) { try { cur.stop(); } catch (e) {} cur = null; } }
+function play(b) {
+  if (!b) return;
+  stopPlay();
+  const s = ac().createBufferSource(); s.buffer = b;
+  s.connect(ac().destination); s.start(); cur = s;
+}
+
+/* ---------- waveform ---------- */
+function drawBars(cv, vals, color) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const n = Math.max(24, Math.floor(w / 6)), bw = w / n;
+  const v = vals.length ? vals : [];
+  for (let i = 0; i < n; i++) {
+    const val = v.length ? (v[i] || 0) : 0;
+    const bh = Math.max(3, val * (h - 6));
+    const bwid = Math.max(2, bw * 0.55);
+    g.fillStyle = v.length && v[i] !== undefined ? color : '#2c2f2d';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(i * bw + (bw - bwid) / 2, (h - bh) / 2, bwid, bh, bwid / 2);
+    else g.rect(i * bw + (bw - bwid) / 2, (h - bh) / 2, bwid, bh);
+    g.fill();
+  }
+}
+function peaks(b, n) {
+  const d = b.getChannelData(0), step = Math.floor(d.length / n) || 1, out = [];
+  let max = 0;
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = i * step; j < Math.min(d.length, (i + 1) * step); j++) { const x = Math.abs(d[j]); if (x > m) m = x; }
+    out.push(m); if (m > max) max = m;
+  }
+  return out.map(x => max ? x / max : 0);
+}
+function drawWave() {
+  const cv = document.getElementById('wave'); if (!cv) return;
+  const b = S[cv.dataset.clip];
+  drawBars(cv, b ? peaks(b, Math.max(24, Math.floor(cv.clientWidth / 6))) : [], '#3ecf72');
+}
+function meter() {
+  if (!rec || !S.recording) return;
+  const cv = document.getElementById('wave');
+  const arr = new Uint8Array(rec.an.fftSize); rec.an.getByteTimeDomainData(arr);
+  let sum = 0; for (const x of arr) { const y = (x - 128) / 128; sum += y * y; }
+  rec.levels.push(Math.min(1, Math.sqrt(sum / arr.length) * 5));
+  if (cv) drawBars(cv, rec.levels.slice(-Math.max(24, Math.floor(cv.clientWidth / 6))), '#ffffff');
+  requestAnimationFrame(meter);
+}
+
+/* ---------- game ---------- */
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('show'), 3500);
+}
+function newName() {
+  if (!S.deck.length) {
+    S.deck = NAMES.slice();
+    for (let i = S.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.deck[i], S.deck[j]] = [S.deck[j], S.deck[i]]; }
+  }
+  S.name = S.deck.pop();
+  S.orig = S.rev = S.imit = S.result = null;
+}
+const nameCard = (label, name, win) => `<div class="card${win ? ' win pop' : ''}"><div class="label">${label}</div><div class="name">${esc(name)}</div></div>`;
+const hidden = label => `<div class="card"><div class="label">${label}</div><div class="name q">?</div></div>`;
+async function toggleRec(k) {
+  if (S.busy) return;
+  if (S.recording === k) return finishRec();
+  if (S.recording) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Open this page from an https link to use the mic.'); return; }
+  try {
+    stopPlay(); ac(); await startRec();
+    S.recording = k; render(); meter();
+    recTimer = setTimeout(() => { if (S.recording === k) finishRec(); }, 7000);
+  } catch (e) { toast('Allow microphone access to play.'); }
+}
+async function finishRec() {
+  const k = S.recording; clearTimeout(recTimer);
+  S.recording = null; S.busy = true; render();
+  try {
+    const b = trim(await stopRec());
+    if (k === 'orig') { S.orig = b; S.rev = reverse(b); S.imit = S.result = null; }
+    else { S.imit = b; S.result = reverse(b); }
+  } catch (e) { toast('Recording failed. Try again.'); }
+  S.busy = false; render();
+}
+
+/* ---------- screens ---------- */
+const recBtn = (k, label) => {
+  const live = S.recording === k;
+  return `<button class="round rec ${live ? 'live' : ''}" data-act="rec" data-k="${k}" ${S.busy || (S.recording && !live) ? 'disabled' : ''}>${live ? 'Stop' : label}</button>`;
+};
+const V = {
+  home: () => `
+    <div class="spacer"></div>
+    <div class="title pop"><span>Backwards</span>Celebs</div>
+    <div class="spacer"></div>
+    <button class="btn" data-act="next">Start</button>`,
+
+  pass: () => `
+    <div class="spacer"></div>
+    ${hidden("Player's turn")}
+    <div class="spacer"></div>
+    <button class="btn" data-act="show">Show name</button>`,
+
+  player: () => {
+    const wave = S.recording || (S.orig ? 'rev' : 'orig');
+    return `
+    ${nameCard('Your celebrity', S.name)}
+    ${!S.orig && !S.recording ? '<button class="link" data-act="skip">Skip</button>' : ''}
+    <div class="panel">
+      <canvas id="wave" data-clip="${wave}"></canvas>
+      ${!S.orig ? `<div class="pair"><div>${recBtn('orig', 'Record')}<small>Say the name</small></div></div>` : `
+      <div class="pair">
+        <div><button class="round" data-act="play" data-clip="rev" ${S.recording ? 'disabled' : ''}>Play</button><small>Backwards</small></div>
+        <div>${recBtn('imit', 'Record')}<small>Copy it</small></div>
+      </div>`}
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" data-act="to-judge" ${S.result && !S.recording && !S.busy ? '' : 'disabled'}>Done</button>`;
+  },
+
+  judge: () => `
+    ${hidden("Judge's turn")}
+    <div class="panel">
+      <canvas id="wave" data-clip="result"></canvas>
+      <button class="round rec" data-act="play" data-clip="result">Play</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" data-act="reveal">Reveal</button>`,
+
+  reveal: () => `
+    <div class="spacer"></div>
+    ${nameCard('It was', S.name, true)}
+    <div class="spacer"></div>
+    <button class="btn" data-act="next">Next</button>`
+};
+function render() {
+  document.querySelector('header').style.visibility = S.phase === 'home' ? 'hidden' : '';
+  app.innerHTML = V[S.phase]();
+  requestAnimationFrame(drawWave);
+}
+
+const A = {
+  next: () => { try { ac(); } catch (e) {} stopPlay(); S.phase = 'pass'; render(); },
+  show: () => { newName(); S.phase = 'player'; render(); },
+  skip: () => { newName(); render(); },
+  rec: b => toggleRec(b.dataset.k),
+  play: b => play(S[b.dataset.clip]),
+  'to-judge': () => { stopPlay(); S.phase = 'judge'; render(); },
+  reveal: () => { stopPlay(); S.phase = 'reveal'; render(); }
+};
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled || !A[b.dataset.act]) return;
+  A[b.dataset.act](b);
+});
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawWave, 150); });
+render();
+}
+</script>
+</body></html>
